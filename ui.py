@@ -169,13 +169,16 @@ def crea_ricetta(ricettario: Ricettario) -> None:
 
 def descrivi_lotto(lotto: Lotto, oggi: date | None = None) -> str:
     oggi = oggi or date.today()
-    giorni = (lotto.scadenza - oggi).days
-    if giorni < 0:
-        stato = f"scaduto da {-giorni} g"
-    elif giorni == 0:
-        stato = "scade oggi"
+    if lotto.data_consumo is not None:
+        stato = f"consumato il {lotto.data_consumo:%d/%m/%Y %H:%M}"
     else:
-        stato = f"scade tra {giorni} g"
+        giorni = (lotto.scadenza - oggi).days
+        if giorni < 0:
+            stato = f"scaduto da {-giorni} g"
+        elif giorni == 0:
+            stato = "scade oggi"
+        else:
+            stato = f"scade tra {giorni} g"
     return (
         f"{lotto.numero} | {lotto.ricetta} | "
         f"creato {lotto.data_creazione:%d/%m/%Y %H:%M} | "
@@ -232,16 +235,16 @@ def visualizza_lotti_scadenza(registro_lotti: RegistroLotti) -> None:
 
 def consuma_lotto(registro_lotti: RegistroLotti) -> None:
     pulisci_schermo()
-    lotti = registro_lotti.per_scadenza()
+    lotti = registro_lotti.disponibili()
     if not lotti:
-        print("Nessun lotto nel registro.")
+        print("Nessun lotto disponibile.")
         pausa()
         return
 
     for i, lotto in enumerate(lotti, start=1):
         print(f"{i}. {descrivi_lotto(lotto)}")
     scelta = leggi_intero(
-        "Numero del lotto da consumare (0 per annullare): ",
+        "Numero del lotto consumato (0 per annullare): ",
         minimo=0,
         massimo=len(lotti),
     )
@@ -249,18 +252,22 @@ def consuma_lotto(registro_lotti: RegistroLotti) -> None:
         return
 
     lotto = lotti[scelta - 1]
-    if not conferma(f"Rimuovere definitivamente il lotto {lotto.numero}?"):
+    if not conferma(f"Segnare come consumato il lotto {lotto.numero}?"):
         print("Operazione annullata.")
         pausa()
         return
 
     try:
-        registro_lotti.rimuovi(lotto.numero)
+        registro_lotti.consuma(lotto.numero)
     except (ValueError, OSError) as e:
-        print(f"Impossibile rimuovere il lotto: {e}")
+        print(f"Impossibile registrare il consumo: {e}")
     else:
-        print(f"Lotto {lotto.numero} rimosso.")
+        print(f"Lotto {lotto.numero} consumato. Resta nello storico.")
     pausa()
+
+def visualizza_lotti_consumati(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    mostra_lotti(registro_lotti.consumati(), "Nessun lotto consumato.")
 
 def mostra_tutti_lotti(registro_lotti: RegistroLotti) -> None:
     pulisci_schermo()
@@ -324,6 +331,7 @@ def menu_tracciabilita(ricettario: Ricettario, registro_lotti: RegistroLotti) ->
             "4": ("Visualizza lotti scaduti", partial(visualizza_lotti_scaduti, registro_lotti)),
             "5": ("Visualizza lotti in scadenza", partial(visualizza_lotti_scadenza, registro_lotti)),
             "6": ("Consuma un lotto", partial(consuma_lotto, registro_lotti)),
+            "7": ("Storico lotti consumati", partial(visualizza_lotti_consumati, registro_lotti)),
         }
     esegui_menu("Tracciabilità", voci, "Indietro")
 
