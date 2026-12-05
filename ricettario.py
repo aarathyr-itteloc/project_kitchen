@@ -24,8 +24,8 @@ class Ricettario:
     def per_portata(self, tipo: Portata) -> list[Ricetta]:
         return sorted(self.ricette[tipo].values(), key=lambda r: r.titolo.casefold())
 
-def carica_ricettario() -> Ricettario:
-    percorso = Path(CARTELLA_RICETTE)
+def carica_ricettario(cartella: str | Path = CARTELLA_RICETTE) -> Ricettario:
+    percorso = Path(cartella)
     if not percorso.is_dir():
         raise FileNotFoundError(f"cartella non trovata: {percorso}")
 
