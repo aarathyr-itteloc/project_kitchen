@@ -2,10 +2,12 @@ import math
 import os
 import subprocess
 from collections.abc import Callable
+from datetime import date
+from functools import partial
 
 from ricetta import Ingrediente, Portata, Ricetta
 from ricettario import CARTELLA_RICETTE, Ricettario, salva_ricetta
-from tracciabilita import CARTELLA_TRACCIABILITA, RegistroLotti
+from tracciabilita import CARTELLA_TRACCIABILITA, Lotto, RegistroLotti
 
 
 def pulisci_schermo():
@@ -165,89 +167,170 @@ def crea_ricetta(ricettario: Ricettario) -> None:
     print(f"Ricetta salvata in {percorso}")
     input("Premi Invio per continuare...")
 
-def crea_nuovo_lotto():
-    pass
+def descrivi_lotto(lotto: Lotto, oggi: date | None = None) -> str:
+    oggi = oggi or date.today()
+    giorni = (lotto.scadenza - oggi).days
+    if giorni < 0:
+        stato = f"scaduto da {-giorni} g"
+    elif giorni == 0:
+        stato = "scade oggi"
+    else:
+        stato = f"scade tra {giorni} g"
+    return (
+        f"{lotto.numero} | {lotto.ricetta} | "
+        f"creato {lotto.data_creazione:%d/%m/%Y %H:%M} | "
+        f"scadenza {lotto.scadenza:%d/%m/%Y} ({stato})"
+    )
 
-def cerca_lotti():
-    pass
 
-def visualizza_lotti_scaduti():
-    pass
+def mostra_lotti(lotti: list[Lotto], se_vuoto: str) -> None:
+    if not lotti:
+        print(se_vuoto)
+    for lotto in lotti:
+        print(f"- {descrivi_lotto(lotto)}")
+    pausa()
 
-def visualizza_lotti_scadenza():
-    pass
 
-VOCI_TRACCIABILITA: dict[str, tuple[str, Callable]]={
-    "1": ("Crea nuovo lotto", crea_nuovo_lotto),
-    "2": ("Cerca tutti i lotti di una preparazione", cerca_lotti),
-    "3": ("Visualizza lotti scaduti", visualizza_lotti_scaduti),
-    "4": ("visualizza lotti in scadenza", visualizza_lotti_scadenza),
-}
+def crea_nuovo_lotto(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    titolo = leggi_testo("Ricetta: ")
+    ricetta = ricettario.cerca(titolo)
+    if ricetta is None:
+        print("Ricetta non trovata.")
+        pausa()
+        return
+    giorni = leggi_intero("Giorni di conservazione: ")
+    try:
+        lotto = registro_lotti.registra_lotto(ricetta, giorni)
+    except (ValueError, OSError) as e:
+        print(f"Impossibile creare il lotto: {e}")
+    else:
+        print(f"Lotto creato:\n{descrivi_lotto(lotto)}")
+    pausa()
 
-def menu_tracciabilita(registro_lotti:RegistroLotti):
-    pass
 
-VOCI_RICETTARIO: dict[str, tuple[str, Callable[[Ricettario], None]]] = {
-    "1": ("Crea una nuova ricetta", crea_ricetta),
-    "2": ("Cerca una ricetta", cerca_ricetta),
-    "3": ("Visualizza per portata", visualizza_per_portata),
-    "4": ("Adatta una ricetta a n persone", adatta_ricetta),
-}
+def cerca_lotti(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    titolo = leggi_testo("Preparazione: ")
+    pulisci_schermo()
+    mostra_lotti(registro_lotti.lotti_di(titolo), f"Nessun lotto per '{titolo}'.")
+
+
+def visualizza_lotti_scaduti(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    mostra_lotti(registro_lotti.scaduti(), "Nessun lotto scaduto.")
+
+
+def visualizza_lotti_scadenza(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    giorni = leggi_intero("Entro quanti giorni (es. 3)? ")
+    pulisci_schermo()
+    mostra_lotti(
+        registro_lotti.in_scadenza(giorni),
+        f"Nessun lotto in scadenza nei prossimi {giorni} giorni.",
+    )
+
+def consuma_lotto(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    lotti = registro_lotti.per_scadenza()
+    if not lotti:
+        print("Nessun lotto nel registro.")
+        pausa()
+        return
+
+    for i, lotto in enumerate(lotti, start=1):
+        print(f"{i}. {descrivi_lotto(lotto)}")
+    scelta = leggi_intero(
+        "Numero del lotto da consumare (0 per annullare): ",
+        minimo=0,
+        massimo=len(lotti),
+    )
+    if scelta == 0:
+        return
+
+    lotto = lotti[scelta - 1]
+    if not conferma(f"Rimuovere definitivamente il lotto {lotto.numero}?"):
+        print("Operazione annullata.")
+        pausa()
+        return
+
+    try:
+        registro_lotti.rimuovi(lotto.numero)
+    except (ValueError, OSError) as e:
+        print(f"Impossibile rimuovere il lotto: {e}")
+    else:
+        print(f"Lotto {lotto.numero} rimosso.")
+    pausa()
+
+def mostra_tutti_lotti(registro_lotti: RegistroLotti) -> None:
+    pulisci_schermo()
+    lotti = registro_lotti.per_scadenza()
+    if lotti:
+        print(f"Lotti nel registro: {len(lotti)}\n")
+    mostra_lotti(lotti, "Nessun lotto nel registro.")
+
+def pausa() -> None:
+    try:
+        input("Premi Invio per continuare...")
+    except (EOFError, KeyboardInterrupt):
+        print()
+
+
+def esegui_menu(
+    titolo: str,
+    voci: dict[str, tuple[str, Callable[[], None]]],
+    uscita: str,
+) -> None:
+    while True:
+        pulisci_schermo()
+        print(f"=== {titolo} ===")
+        for chiave, (descrizione, _) in voci.items():
+            print(f"{chiave}. {descrizione}")
+        print(f"0. {uscita}")
+        try:
+            scelta = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if scelta == "0":
+            break
+        voce = voci.get(scelta)
+        if voce is None:
+            print("Scelta non valida.")
+            pausa()
+            continue
+        try:
+            voce[1]()
+        except KeyboardInterrupt:
+            print("\nOperazione annullata.")
+            pausa()
 
 
 def menu_ricettario(ricettario: Ricettario) -> None:
-    while True:
-        pulisci_schermo()
-        print("\n=== Ricettario ===")
-        for chiave, (descrizione, _) in VOCI_RICETTARIO.items():
-            print(f"{chiave}. {descrizione}")
-        print("0. Indietro")
-        try:
-            scelta = input("> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-        if scelta == "0":
-            break
-        voce = VOCI_RICETTARIO.get(scelta)
-        if voce is None:
-            print("Scelta non valida.")
-            continue
-        try:
-            voce[1](ricettario)
-        except KeyboardInterrupt:
-            print("\nOperazione annullata.")
+    voci = {
+        "1": ("Crea una nuova ricetta", partial(crea_ricetta, ricettario)),
+        "2": ("Cerca una ricetta", partial(cerca_ricetta, ricettario)),
+        "3": ("Visualizza per portata", partial(visualizza_per_portata, ricettario)),
+        "4": ("Adatta una ricetta a n persone", partial(adatta_ricetta, ricettario)),
+    }
+    esegui_menu("Ricettario", voci, "Indietro")
 
 
-VOCI_MENU_PRINCIPALE: dict[str, tuple[str, Callable]] = {
-    "1": ("Menu ricettario", menu_ricettario),
-    "2": ("Menu tracciabilita", menu_tracciabilita),
-}
+def menu_tracciabilita(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+    voci = {
+            "1": ("Crea nuovo lotto", partial(crea_nuovo_lotto, ricettario, registro_lotti)),
+            "2": ("Mostra tutti i lotti", partial(mostra_tutti_lotti, registro_lotti)),
+            "3": ("Cerca tutti i lotti di una preparazione", partial(cerca_lotti, registro_lotti)),
+            "4": ("Visualizza lotti scaduti", partial(visualizza_lotti_scaduti, registro_lotti)),
+            "5": ("Visualizza lotti in scadenza", partial(visualizza_lotti_scadenza, registro_lotti)),
+            "6": ("Consuma un lotto", partial(consuma_lotto, registro_lotti)),
+        }
+    esegui_menu("Tracciabilità", voci, "Indietro")
 
-def menu_principale(ricettario: Ricettario, registro_lotti:RegistroLotti) -> None:
-    while True:
-        pulisci_schermo()
-        print("\n=== Menu principale ===")
-        for chiave, (descrizione, _) in VOCI_MENU_PRINCIPALE.items():
-            print(f"{chiave}. {descrizione}")
-        print("0. Esci")
-        try:
-            scelta = input("> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-        if scelta == "0":
-            break
-        voce = VOCI_MENU_PRINCIPALE.get(scelta)
-        if voce is None:
-            print("Scelta non valida.")
-            continue
-        argument=""
-        if scelta==1:
-            argument="ricettario"
-        if scelta==2:
-            argument="registro_lotti"
-        try:
-            voce[1](argument)
-        except KeyboardInterrupt:
-            print("\nOperazione annullata.")
+
+def menu_principale(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+    voci = {
+        "1": ("Menu ricettario", partial(menu_ricettario, ricettario)),
+        "2": ("Menu tracciabilità", partial(menu_tracciabilita, ricettario, registro_lotti)),
+    }
+    esegui_menu("Menu principale", voci, "Esci")

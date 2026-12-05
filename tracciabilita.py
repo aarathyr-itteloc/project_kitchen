@@ -1,4 +1,7 @@
 import json
+import os
+import re
+import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -62,6 +65,53 @@ class RegistroLotti:
         self.aggiungi(lotto)
         return lotto
 
+    def registra_lotto(
+        self,
+        ricetta: Ricetta,
+        giorni: int,
+        cartella: str | Path = CARTELLA_TRACCIABILITA,
+    ) -> Lotto:
+        lotto = Lotto(
+            genera_numero_lotto(ricetta),
+            genera_scadenza(giorni),
+            ricetta.titolo,
+        )
+        if any(l.numero == lotto.numero for l in self.registro):
+            raise ValueError(f"numero lotto duplicato: {lotto.numero}")
+        salva_lotto(lotto, cartella)
+        self.registro.append(lotto)
+        return lotto
+
+    def lotti_di(self, ricetta: str) -> list[Lotto]:
+        chiave = ricetta.strip().casefold()
+        trovati = [l for l in self.registro if chiave in l.ricetta.casefold()]
+        return sorted(trovati, key=lambda l: l.data_creazione, reverse=True)
+
+    def scaduti(self, oggi: date | None = None) -> list[Lotto]:
+        oggi = oggi or date.today()
+        trovati = [l for l in self.registro if l.scadenza < oggi]
+        return sorted(trovati, key=lambda l: l.scadenza)
+
+    def in_scadenza(self, giorni: int, oggi: date | None = None) -> list[Lotto]:
+        oggi = oggi or date.today()
+        limite = oggi + timedelta(days=giorni)
+        trovati = [l for l in self.registro if oggi <= l.scadenza <= limite]
+        return sorted(trovati, key=lambda l: l.scadenza)
+
+    def rimuovi(
+            self,
+            numero: str,
+            cartella: str | Path = CARTELLA_TRACCIABILITA,
+        ) -> Lotto:
+            lotto = next((l for l in self.registro if l.numero == numero), None)
+            if lotto is None:
+                raise ValueError(f"lotto non trovato: {numero}")
+            (Path(cartella) / nome_file_lotto(lotto)).unlink()
+            self.registro.remove(lotto)
+            return lotto
+
+    def per_scadenza(self) -> list[Lotto]:
+            return sorted(self.registro, key=lambda l: l.scadenza)
 
 def genera_numero_lotto(ricetta: Ricetta) -> str:
     adesso = datetime.now()
@@ -88,3 +138,28 @@ def carica_lotti(cartella: str | Path = CARTELLA_TRACCIABILITA) -> RegistroLotti
 
     registro.registro.sort(key=lambda lotto: lotto.data_creazione)
     return registro
+
+def _slug(testo: str) -> str:
+    senza_accenti = (
+        unicodedata.normalize("NFKD", testo).encode("ascii", "ignore").decode("ascii")
+    )
+    slug = re.sub(r"[^a-z0-9]+", "-", senza_accenti.lower()).strip("-")
+    return slug or "ricetta"
+
+def nome_file_lotto(lotto: Lotto) -> str:
+    return f"{_slug(lotto.numero)}.json"
+
+
+def salva_lotto(lotto: Lotto, cartella: str | Path = CARTELLA_TRACCIABILITA) -> Path:
+    cartella = Path(cartella)
+    cartella.mkdir(parents=True, exist_ok=True)
+    percorso = cartella / nome_file_lotto(lotto)
+    if percorso.exists():
+        raise FileExistsError(f"il lotto esiste già: {percorso}")
+
+    temporaneo = percorso.with_name(percorso.name + ".tmp")
+    with open(temporaneo, "w", encoding="utf-8") as f:
+        json.dump(lotto.a_dict(), f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(temporaneo, percorso)
+    return percorso
