@@ -1,0 +1,24 @@
+{
+  "titolo": "Gricia",
+  "tipo": "primo",
+  "persone": 4,
+  "ingredienti": {
+    "Spaghetti": {
+      "quantita": 400.0,
+      "unita": "gr"
+    },
+    "Guanciale": {
+      "quantita": 200.0,
+      "unita": "gr"
+    },
+    "Pecorino": {
+      "quantita": 200.0,
+      "unita": "gr"
+    }
+  },
+  "procedimento": [
+    "Rosola il guanciale",
+    "Mescola pecorino pepe e acqua di cottura",
+    "Manteca fuori dal fuoco"
+  ]
+}

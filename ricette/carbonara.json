@@ -1,0 +1,11 @@
+{
+  "titolo": "Carbonara",
+  "tipo": "primo",
+  "persone": 4,
+  "ingredienti": {
+    "spaghetti": { "quantita": 400, "unita": "g" },
+    "guanciale": { "quantita": 150, "unita": "g" },
+    "uova": { "quantita": 4 }
+  },
+  "procedimento": ["Rosola il guanciale", "Cuoci la pasta"]
+}
