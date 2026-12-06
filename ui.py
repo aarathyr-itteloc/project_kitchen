@@ -2,9 +2,10 @@ import math
 import os
 import subprocess
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from functools import partial
 
+from materie_prime import MateriaPrima, RegistroMaterie
 from ricetta import Ingrediente, Portata, Ricetta
 from ricettario import CARTELLA_RICETTE, Ricettario, salva_ricetta
 from tracciabilita import CARTELLA_TRACCIABILITA, Lotto, RegistroLotti
@@ -50,6 +51,26 @@ def leggi_decimale(prompt: str) -> float:
             continue
         return valore
 
+def leggi_data(prompt: str, predefinita: date | None = None) -> date:
+    while True:
+        testo = input(prompt).strip()
+        if not testo and predefinita is not None:
+            return predefinita
+        for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(testo, formato).date()
+            except ValueError:
+                pass
+        print("Data non valida (es. 05/12/2026).")
+
+
+def descrivi_materia(m: MateriaPrima, oggi: date | None = None) -> str:
+    oggi = oggi or date.today()
+    stato = "SCADUTA" if m.scaduta(oggi) else f"scade il {m.scadenza:%d/%m/%Y}"
+    return (
+        f"{m.codice} | {m.ingrediente} | {m.fornitore} | "
+        f"lotto forn. {m.lotto_fornitore} | ricevuta {m.data_ricezione:%d/%m/%Y} | {stato}"
+    )
 
 def conferma(prompt: str) -> bool:
     while True:
@@ -194,7 +215,11 @@ def mostra_lotti(lotti: list[Lotto], se_vuoto: str) -> None:
     pausa()
 
 
-def crea_nuovo_lotto(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+def crea_nuovo_lotto(
+    ricettario: Ricettario,
+    registro_lotti: RegistroLotti,
+    registro_materie: RegistroMaterie,
+) -> None:
     pulisci_schermo()
     titolo = leggi_testo("Ricetta: ")
     ricetta = ricettario.cerca(titolo)
@@ -202,9 +227,46 @@ def crea_nuovo_lotto(ricettario: Ricettario, registro_lotti: RegistroLotti) -> N
         print("Ricetta non trovata.")
         pausa()
         return
-    giorni = leggi_intero("Giorni di conservazione: ")
+
+    senza_scorte = [
+        nome for nome in ricetta.ingredienti
+        if not registro_materie.disponibili_per(nome)
+    ]
+    if senza_scorte:
+        print("Mancano materie prime registrate (e non scadute) per:")
+        for nome in senza_scorte:
+            print(f"  - {nome}")
+        print("Registra prima l'arrivo dal menu Materie prime.")
+        pausa()
+        return
+
+    materie: dict[str, MateriaPrima] = {}
+    for nome in ricetta.ingredienti:
+        disponibili = registro_materie.disponibili_per(nome)
+        if len(disponibili) == 1:
+            materie[nome] = disponibili[0]
+            print(f"{nome}: {descrivi_materia(disponibili[0])}")
+            continue
+        print(f"\n{nome}:")
+        for i, materia in enumerate(disponibili, start=1):
+            print(f"  {i}. {descrivi_materia(materia)}")
+        scelta = leggi_intero(
+            "Quale è stata usata (0 per annullare)? ",
+            minimo=0,
+            massimo=len(disponibili),
+        )
+        if scelta == 0:
+            return
+        materie[nome] = disponibili[scelta - 1]
+
+    giorni = leggi_intero("\nGiorni di conservazione: ")
+    if not conferma("Creare il lotto con queste materie prime?"):
+        print("Operazione annullata.")
+        pausa()
+        return
+
     try:
-        lotto = registro_lotti.registra_lotto(ricetta, giorni)
+        lotto = registro_lotti.registra_lotto(ricetta, giorni, materie)
     except (ValueError, OSError) as e:
         print(f"Impossibile creare il lotto: {e}")
     else:
@@ -276,6 +338,80 @@ def mostra_tutti_lotti(registro_lotti: RegistroLotti) -> None:
         print(f"Lotti nel registro: {len(lotti)}\n")
     mostra_lotti(lotti, "Nessun lotto nel registro.")
 
+def registra_arrivo_materia(registro_materie: RegistroMaterie) -> None:
+    pulisci_schermo()
+    ingrediente = leggi_testo("Ingrediente: ")
+    fornitore = leggi_testo("Fornitore: ")
+    lotto_fornitore = leggi_testo("Lotto del fornitore: ")
+    ricezione = leggi_data("Data di ricezione (invio per oggi): ", date.today())
+    scadenza = leggi_data("Scadenza (GG/MM/AAAA): ")
+    try:
+        materia = registro_materie.registra(
+            ingrediente, fornitore, lotto_fornitore, ricezione, scadenza
+        )
+    except (ValueError, OSError) as e:
+        print(f"Impossibile registrare: {e}")
+    else:
+        print(f"Registrata:\n{descrivi_materia(materia)}")
+    pausa()
+
+
+def mostra_materie_prime(registro_materie: RegistroMaterie) -> None:
+    pulisci_schermo()
+    materie = registro_materie.tutte()
+    if not materie:
+        print("Nessuna materia prima registrata.")
+    for materia in materie:
+        print(f"- {descrivi_materia(materia)}")
+    pausa()
+
+
+def rintraccia_da_fornitore(
+    registro_materie: RegistroMaterie, registro_lotti: RegistroLotti
+) -> None:
+    pulisci_schermo()
+    codice = leggi_testo("Lotto del fornitore: ")
+    materie = registro_materie.per_lotto_fornitore(codice)
+    if not materie:
+        print(f"Nessuna materia prima con lotto fornitore '{codice}'.")
+        pausa()
+        return
+    for materia in materie:
+        print(descrivi_materia(materia))
+        lotti = registro_lotti.lotti_con_materia(materia.codice)
+        if not lotti:
+            print("  Non usata in nessun lotto di produzione.")
+        for lotto in lotti:
+            print(f"  - {descrivi_lotto(lotto)}")
+        print()
+    pausa()
+
+def mostra_provenienza_lotto(
+    registro_lotti: RegistroLotti, registro_materie: RegistroMaterie
+) -> None:
+    pulisci_schermo()
+    lotti = registro_lotti.per_scadenza()
+    if not lotti:
+        print("Nessun lotto nel registro.")
+        pausa()
+        return
+    for i, lotto in enumerate(lotti, start=1):
+        print(f"{i}. {descrivi_lotto(lotto)}")
+    scelta = leggi_intero("Quale lotto (0 per annullare)? ", minimo=0, massimo=len(lotti))
+    if scelta == 0:
+        return
+
+    lotto = lotti[scelta - 1]
+    pulisci_schermo()
+    print(descrivi_lotto(lotto))
+    if not lotto.materie_prime:
+        print("Nessuna materia prima registrata (lotto precedente al collegamento).")
+    for ingrediente, codice in lotto.materie_prime.items():
+        materia = registro_materie.trova(codice)
+        dettaglio = descrivi_materia(materia) if materia else f"{codice} (non trovata)"
+        print(f"  - {ingrediente}: {dettaglio}")
+    pausa()
+
 def pausa() -> None:
     try:
         input("Premi Invio per continuare...")
@@ -323,22 +459,37 @@ def menu_ricettario(ricettario: Ricettario) -> None:
     esegui_menu("Ricettario", voci, "Indietro")
 
 
-def menu_tracciabilita(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+def menu_tracciabilita(ricettario: Ricettario, registro_lotti: RegistroLotti, registro_materie: RegistroMaterie) -> None:
     voci = {
-            "1": ("Crea nuovo lotto", partial(crea_nuovo_lotto, ricettario, registro_lotti)),
+            "1": ("Crea nuovo lotto", partial(crea_nuovo_lotto, ricettario, registro_lotti, registro_materie)),
             "2": ("Mostra tutti i lotti", partial(mostra_tutti_lotti, registro_lotti)),
             "3": ("Cerca tutti i lotti di una preparazione", partial(cerca_lotti, registro_lotti)),
             "4": ("Visualizza lotti scaduti", partial(visualizza_lotti_scaduti, registro_lotti)),
             "5": ("Visualizza lotti in scadenza", partial(visualizza_lotti_scadenza, registro_lotti)),
             "6": ("Consuma un lotto", partial(consuma_lotto, registro_lotti)),
             "7": ("Storico lotti consumati", partial(visualizza_lotti_consumati, registro_lotti)),
+            "8": ("Provenienza di un lotto", partial(mostra_provenienza_lotto, registro_lotti, registro_materie)),
         }
     esegui_menu("Tracciabilità", voci, "Indietro")
 
+def menu_materie_prime(
+    registro_materie: RegistroMaterie, registro_lotti: RegistroLotti
+) -> None:
+    voci = {
+        "1": ("Registra arrivo materia prima", partial(registra_arrivo_materia, registro_materie)),
+        "2": ("Mostra materie prime", partial(mostra_materie_prime, registro_materie)),
+        "3": ("Rintraccia lotti da lotto fornitore", partial(rintraccia_da_fornitore, registro_materie, registro_lotti)),
+    }
+    esegui_menu("Materie prime", voci, "Indietro")
 
-def menu_principale(ricettario: Ricettario, registro_lotti: RegistroLotti) -> None:
+def menu_principale(
+    ricettario: Ricettario,
+    registro_lotti: RegistroLotti,
+    registro_materie: RegistroMaterie,
+) -> None:
     voci = {
         "1": ("Menu ricettario", partial(menu_ricettario, ricettario)),
-        "2": ("Menu tracciabilità", partial(menu_tracciabilita, ricettario, registro_lotti)),
+        "2": ("Menu tracciabilità", partial(menu_tracciabilita, ricettario, registro_lotti, registro_materie)),
+        "3": ("Menu materie prime", partial(menu_materie_prime, registro_materie, registro_lotti)),
     }
     esegui_menu("Menu principale", voci, "Esci")

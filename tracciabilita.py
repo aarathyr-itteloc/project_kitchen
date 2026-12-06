@@ -5,7 +5,9 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from materie_prime import MateriaPrima
 from ricetta import Ricetta
+from testo import chiave
 
 CARTELLA_TRACCIABILITA = "tracciabilita"
 
@@ -18,12 +20,14 @@ class Lotto:
         ricetta: str,
         data_creazione: datetime | None = None,
         data_consumo: datetime | None = None,
+        materie_prime: dict[str, str] | None = None,
     ) -> None:
         self.numero: str = numero
         self.scadenza: date = scadenza
         self.ricetta: str = ricetta
         self.data_creazione: datetime = data_creazione or datetime.now()
         self.data_consumo: datetime | None = data_consumo
+        self.materie_prime: dict[str, str] = dict(materie_prime or {})
 
     @property
     def consumato(self) -> bool:
@@ -31,6 +35,11 @@ class Lotto:
 
     @classmethod
     def da_dict(cls, dati: dict) -> "Lotto":
+        materie = dati.get("materie_prime", {}) if isinstance(dati, dict) else {}
+        if not isinstance(materie, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in materie.items()
+        ):
+            raise ValueError("materie_prime deve associare nomi di ingredienti a codici")
         try:
             consumo = dati.get("data_consumo")
             lotto = cls(
@@ -39,6 +48,7 @@ class Lotto:
                 ricetta=dati["ricetta"],
                 data_creazione=datetime.fromisoformat(dati["data_creazione"]),
                 data_consumo=datetime.fromisoformat(consumo) if consumo is not None else None,
+                materie_prime=materie,
             )
         except (KeyError, TypeError, AttributeError) as e:
             raise ValueError(f"lotto non valido: {e!r}") from e
@@ -59,6 +69,7 @@ class Lotto:
                 if self.data_consumo is not None
                 else None
             ),
+            "materie_prime": dict(self.materie_prime),
         }
 
 
@@ -75,12 +86,27 @@ class RegistroLotti:
         self,
         ricetta: Ricetta,
         giorni: int,
+        materie: dict[str, MateriaPrima],
         cartella: str | Path = CARTELLA_TRACCIABILITA,
     ) -> Lotto:
+        mancanti = [nome for nome in ricetta.ingredienti if nome not in materie]
+        if mancanti:
+             raise ValueError(f"materie prime mancanti: {', '.join(mancanti)}")
+        oggi = date.today()
+        for nome, materia in materie.items():
+             if nome not in ricetta.ingredienti:
+                 raise ValueError(f"ingrediente non previsto dalla ricetta: {nome}")
+             if chiave(materia.ingrediente) != chiave(nome):
+                 raise ValueError(
+                     f"{materia.codice} è '{materia.ingrediente}', non '{nome}'"
+                 )
+             if materia.scaduta(oggi):
+                 raise ValueError(f"materia prima scaduta: {materia.codice}")
         lotto = Lotto(
             genera_numero_lotto(ricetta),
             genera_scadenza(giorni),
             ricetta.titolo,
+            materie_prime={nome: m.codice for nome, m in materie.items()},
         )
         if any(x.numero == lotto.numero for x in self.registro):
             raise ValueError(f"numero lotto duplicato: {lotto.numero}")
@@ -156,6 +182,9 @@ class RegistroLotti:
         ]
         return sorted(trovati, key=lambda x: x.scadenza)
 
+    def lotti_con_materia(self, codice: str) -> list[Lotto]:
+        trovati = [x for x in self.registro if codice in x.materie_prime.values()]
+        return sorted(trovati, key=lambda x: x.data_creazione, reverse=True)
 
 def genera_numero_lotto(ricetta: Ricetta) -> str:
     adesso = datetime.now()

@@ -1,0 +1,11 @@
+{
+  "numero": "Spaghettoni06122026013513",
+  "ricetta": "Spaghettoni",
+  "data_creazione": "2026-12-06T01:35:13",
+  "scadenza": "2027-02-04",
+  "data_consumo": null,
+  "materie_prime": {
+    "farina": "MP-farina-06122026-1",
+    "Acqua": "MP-acqua-06122026-1"
+  }
+}

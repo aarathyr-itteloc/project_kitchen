@@ -1,0 +1,19 @@
+{
+  "titolo": "Spaghettoni",
+  "tipo": "primo",
+  "persone": 1,
+  "ingredienti": {
+    "farina": {
+      "quantita": 100.0,
+      "unita": "gr"
+    },
+    "Acqua": {
+      "quantita": 30.0,
+      "unita": "gr"
+    }
+  },
+  "procedimento": [
+    "Mescola acqua e farina",
+    "Estrudi"
+  ]
+}
