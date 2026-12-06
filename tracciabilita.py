@@ -1,13 +1,11 @@
 import json
 import os
-import re
-import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from materie_prime import MateriaPrima
 from ricetta import Ricetta
-from testo import chiave
+from testo import chiave, slug
 
 CARTELLA_TRACCIABILITA = "tracciabilita"
 
@@ -88,24 +86,28 @@ class RegistroLotti:
         giorni: int,
         materie: dict[str, MateriaPrima],
         cartella: str | Path = CARTELLA_TRACCIABILITA,
+        adesso: datetime | None = None,
     ) -> Lotto:
+        adesso = (adesso or datetime.now()).replace(microsecond=0)
+        oggi = adesso.date()
         mancanti = [nome for nome in ricetta.ingredienti if nome not in materie]
         if mancanti:
-             raise ValueError(f"materie prime mancanti: {', '.join(mancanti)}")
+            raise ValueError(f"materie prime mancanti: {', '.join(mancanti)}")
         oggi = date.today()
         for nome, materia in materie.items():
-             if nome not in ricetta.ingredienti:
-                 raise ValueError(f"ingrediente non previsto dalla ricetta: {nome}")
-             if chiave(materia.ingrediente) != chiave(nome):
-                 raise ValueError(
-                     f"{materia.codice} è '{materia.ingrediente}', non '{nome}'"
-                 )
-             if materia.scaduta(oggi):
+            if nome not in ricetta.ingredienti:
+                raise ValueError(f"ingrediente non previsto dalla ricetta: {nome}")
+            if chiave(materia.ingrediente) != chiave(nome):
+                raise ValueError(
+                    f"{materia.codice} è '{materia.ingrediente}', non '{nome}'"
+                )
+            if materia.scaduta(oggi):
                  raise ValueError(f"materia prima scaduta: {materia.codice}")
         lotto = Lotto(
-            genera_numero_lotto(ricetta),
-            genera_scadenza(giorni),
+            genera_numero_lotto(ricetta, adesso),
+            genera_scadenza(giorni,adesso),
             ricetta.titolo,
+            data_creazione=adesso,
             materie_prime={nome: m.codice for nome, m in materie.items()},
         )
         if any(x.numero == lotto.numero for x in self.registro):
@@ -159,11 +161,11 @@ class RegistroLotti:
         return sorted(lotti, key=lambda x: x.scadenza)
 
     def lotti_di(self, ricetta: str, includi_consumati: bool = True) -> list[Lotto]:
-        chiave = ricetta.strip().casefold()
+        cercata = chiave(ricetta)
         trovati = [
             x
             for x in self.registro
-            if chiave in x.ricetta.casefold() and (includi_consumati or not x.consumato)
+            if cercata in x.ricetta.casefold() and (includi_consumati or not x.consumato)
         ]
         return sorted(trovati, key=lambda x: x.data_creazione, reverse=True)
 
@@ -186,14 +188,14 @@ class RegistroLotti:
         trovati = [x for x in self.registro if codice in x.materie_prime.values()]
         return sorted(trovati, key=lambda x: x.data_creazione, reverse=True)
 
-def genera_numero_lotto(ricetta: Ricetta) -> str:
-    adesso = datetime.now()
+
+def genera_numero_lotto(ricetta: Ricetta, adesso: datetime) -> str:
     timestamp = adesso.strftime("%d%m%Y%H%M%S")
     return f"{ricetta.titolo}{timestamp}"
 
 
-def genera_scadenza(giorni: int) -> date:
-    return date.today() + timedelta(days=giorni)
+def genera_scadenza(giorni: int, adesso: datetime) -> date:
+    return adesso.date() + timedelta(days=giorni)
 
 
 def carica_lotti(cartella: str | Path = CARTELLA_TRACCIABILITA) -> RegistroLotti:
@@ -213,17 +215,8 @@ def carica_lotti(cartella: str | Path = CARTELLA_TRACCIABILITA) -> RegistroLotti
     registro.registro.sort(key=lambda lotto: lotto.data_creazione)
     return registro
 
-
-def _slug(testo: str) -> str:
-    senza_accenti = (
-        unicodedata.normalize("NFKD", testo).encode("ascii", "ignore").decode("ascii")
-    )
-    slug = re.sub(r"[^a-z0-9]+", "-", senza_accenti.lower()).strip("-")
-    return slug or "ricetta"
-
-
 def nome_file_lotto(lotto: Lotto) -> str:
-    return f"{_slug(lotto.numero)}.json"
+    return f"{slug(lotto.numero)}.json"
 
 
 def salva_lotto(

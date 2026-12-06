@@ -38,6 +38,7 @@ def leggi_intero(prompt: str, minimo: int = 1, massimo: int | None = None) -> in
             continue
         return valore
 
+
 def leggi_decimale(prompt: str) -> float:
     while True:
         testo = input(prompt).strip().replace(",", ".")
@@ -72,6 +73,7 @@ def descrivi_materia(m: MateriaPrima, oggi: date | None = None) -> str:
         f"lotto forn. {m.lotto_fornitore} | ricevuta {m.data_ricezione:%d/%m/%Y} | {stato}"
     )
 
+
 def conferma(prompt: str) -> bool:
     while True:
         risposta = input(f"{prompt} [s/n] ").strip().lower()
@@ -80,6 +82,7 @@ def conferma(prompt: str) -> bool:
         if risposta in ("n", "no"):
             return False
         print("Rispondi con s oppure n.")
+
 
 def scegli_portata() -> Portata:
     portate = list(Portata)
@@ -96,10 +99,9 @@ def cerca_ricetta(ricettario: Ricettario) -> None:
     pulisci_schermo()
     if ricetta is None:
         print("Ricetta non trovata.")
-        input("Premi Invio per continuare...")
     else:
         print(ricetta)
-        input("Premi Invio per continuare...")
+    pausa()
 
 
 def visualizza_per_portata(ricettario: Ricettario) -> None:
@@ -109,11 +111,11 @@ def visualizza_per_portata(ricettario: Ricettario) -> None:
     pulisci_schermo()
     if not ricette:
         print(f"Nessuna ricetta tra i {tipo.value}.")
-        input("Premi Invio per continuare...")
+        pausa()
         return
     for ricetta in ricette:
         print(f"- {ricetta.titolo}")
-    input("Premi Invio per continuare...")
+    pausa()
 
 
 def adatta_ricetta(ricettario: Ricettario) -> None:
@@ -123,12 +125,12 @@ def adatta_ricetta(ricettario: Ricettario) -> None:
     pulisci_schermo()
     if ricetta is None:
         print("Ricetta non trovata.")
-        input("Premi Invio per continuare...")
+        pausa()
         return
     n = leggi_intero(f"Per quante persone (ora {ricetta.persone})? ")
     pulisci_schermo()
     print(ricetta.adatta_a_npersone(n))
-    input("Premi Invio per continuare...")
+    pausa()
 
 
 def crea_ricetta(ricettario: Ricettario) -> None:
@@ -139,7 +141,7 @@ def crea_ricetta(ricettario: Ricettario) -> None:
     pulisci_schermo()
     if any(r.titolo == titolo for r in ricettario.per_portata(tipo)):
         print(f"Esiste già '{titolo}' tra i {tipo.value}.")
-        input("Premi Invio per continuare...")
+        pausa()
         return
     persone = leggi_intero("Per quante persone: ")
     pulisci_schermo()
@@ -175,7 +177,7 @@ def crea_ricetta(ricettario: Ricettario) -> None:
     print(ricetta)
     if not conferma("Salvare la ricetta?"):
         print("Ricetta scartata.")
-        input("Premi Invio per continuare...")
+        pausa()
         return
 
     try:
@@ -187,6 +189,7 @@ def crea_ricetta(ricettario: Ricettario) -> None:
     ricettario.aggiungi(ricetta)
     print(f"Ricetta salvata in {percorso}")
     input("Premi Invio per continuare...")
+
 
 def descrivi_lotto(lotto: Lotto, oggi: date | None = None) -> str:
     oggi = oggi or date.today()
@@ -427,8 +430,8 @@ def esegui_menu(
     while True:
         pulisci_schermo()
         print(f"=== {titolo} ===")
-        for chiave, (descrizione, _) in voci.items():
-            print(f"{chiave}. {descrizione}")
+        for tasto, (descrizione, _) in voci.items():
+            print(f"{tasto}. {descrizione}")
         print(f"0. {uscita}")
         try:
             scelta = input("> ").strip()
@@ -461,14 +464,14 @@ def menu_ricettario(ricettario: Ricettario) -> None:
 
 def menu_tracciabilita(ricettario: Ricettario, registro_lotti: RegistroLotti, registro_materie: RegistroMaterie) -> None:
     voci = {
-            "1": ("Crea nuovo lotto", partial(crea_nuovo_lotto, ricettario, registro_lotti, registro_materie)),
-            "2": ("Mostra tutti i lotti", partial(mostra_tutti_lotti, registro_lotti)),
-            "3": ("Cerca tutti i lotti di una preparazione", partial(cerca_lotti, registro_lotti)),
-            "4": ("Visualizza lotti scaduti", partial(visualizza_lotti_scaduti, registro_lotti)),
-            "5": ("Visualizza lotti in scadenza", partial(visualizza_lotti_scadenza, registro_lotti)),
-            "6": ("Consuma un lotto", partial(consuma_lotto, registro_lotti)),
-            "7": ("Storico lotti consumati", partial(visualizza_lotti_consumati, registro_lotti)),
-            "8": ("Provenienza di un lotto", partial(mostra_provenienza_lotto, registro_lotti, registro_materie)),
+        "1": ("Crea nuovo lotto", partial(crea_nuovo_lotto, ricettario, registro_lotti, registro_materie)),
+        "2": ("Mostra tutti i lotti", partial(mostra_tutti_lotti, registro_lotti)),
+        "3": ("Cerca tutti i lotti di una preparazione", partial(cerca_lotti, registro_lotti)),
+        "4": ("Visualizza lotti scaduti", partial(visualizza_lotti_scaduti, registro_lotti)),
+        "5": ("Visualizza lotti in scadenza", partial(visualizza_lotti_scadenza, registro_lotti)),
+        "6": ("Consuma un lotto", partial(consuma_lotto, registro_lotti)),
+        "7": ("Storico lotti consumati", partial(visualizza_lotti_consumati, registro_lotti)),
+        "8": ("Provenienza di un lotto", partial(mostra_provenienza_lotto, registro_lotti, registro_materie)),
         }
     esegui_menu("Tracciabilità", voci, "Indietro")
 

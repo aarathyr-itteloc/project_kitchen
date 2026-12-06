@@ -1,10 +1,9 @@
 import json
 import os
-import re
-import unicodedata
 from pathlib import Path
 
 from ricetta import *
+from testo import slug
 
 CARTELLA_RICETTE = "ricette"
 
@@ -40,16 +39,8 @@ def carica_ricettario(cartella: str | Path = CARTELLA_RICETTE) -> Ricettario:
         ricettario.aggiungi(ricetta)
     return ricettario
 
-def _slug(testo: str) -> str:
-    senza_accenti = (
-        unicodedata.normalize("NFKD", testo).encode("ascii", "ignore").decode("ascii")
-    )
-    slug = re.sub(r"[^a-z0-9]+", "-", senza_accenti.lower()).strip("-")
-    return slug or "ricetta"
-
-
 def nome_file(ricetta: Ricetta) -> str:
-    return f"{ricetta.tipo.value}-{_slug(ricetta.titolo)}.json"
+    return f"{ricetta.tipo.value}-{slug(ricetta.titolo, "ricetta")}.json"
 
 
 def salva_ricetta(
