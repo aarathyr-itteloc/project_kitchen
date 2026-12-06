@@ -8,7 +8,7 @@ from functools import partial
 from materie_prime import MateriaPrima, RegistroMaterie
 from ricetta import Ingrediente, Portata, Ricetta
 from ricettario import CARTELLA_RICETTE, Ricettario, salva_ricetta
-from tracciabilita import CARTELLA_TRACCIABILITA, Lotto, RegistroLotti
+from tracciabilita import Lotto, RegistroLotti
 
 
 def pulisci_schermo():
