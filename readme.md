@@ -45,7 +45,7 @@ Dalla cartella del progetto:
 
 Se lo script non è eseguibile: `chmod +x main.sh`.
 
-Ad ogni avvio il programma carica i dati dalle cartelle `ricette/`, `tracciabilita/` e `materie_prime/`. Le cartelle dei lotti e delle materie prime vengono create se mancano.
+Ad ogni avvio il programma carica i dati dalle cartelle `ricette/`, `tracciabilita/` e `materie_prime/`. Le cartelle delle ricette dei lotti e delle materie prime vengono create se mancano.
 
 ## Struttura del progetto
 
