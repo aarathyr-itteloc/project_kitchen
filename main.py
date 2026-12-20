@@ -3,7 +3,7 @@ from pathlib import Path
 from materie_prime import CARTELLA_MATERIE, carica_materie
 from ricettario import CARTELLA_RICETTE, Ricettario, carica_ricettario
 from tracciabilita import CARTELLA_TRACCIABILITA, RegistroLotti, carica_lotti
-from ui import menu_principale, pulisci_schermo
+from ui import avviso_scadenze, menu_principale, pulisci_schermo
 
 
 def main() -> None:
@@ -13,6 +13,7 @@ def main() -> None:
     ricettario:Ricettario = carica_ricettario()
     Path(CARTELLA_TRACCIABILITA).mkdir(exist_ok=True)
     registro_lotti:RegistroLotti = carica_lotti()
+    avviso_scadenze(registro_lotti)
     menu_principale(ricettario,registro_lotti,registro_materie)
     pulisci_schermo()
 

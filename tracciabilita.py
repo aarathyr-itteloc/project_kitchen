@@ -90,10 +90,11 @@ class RegistroLotti:
     ) -> Lotto:
         adesso = (adesso or datetime.now()).replace(microsecond=0)
         oggi = adesso.date()
+        if giorni < 0:
+            raise ValueError("i giorni di conservazione non possono essere negativi")
         mancanti = [nome for nome in ricetta.ingredienti if nome not in materie]
         if mancanti:
             raise ValueError(f"materie prime mancanti: {', '.join(mancanti)}")
-        oggi = date.today()
         for nome, materia in materie.items():
             if nome not in ricetta.ingredienti:
                 raise ValueError(f"ingrediente non previsto dalla ricetta: {nome}")
@@ -165,7 +166,7 @@ class RegistroLotti:
         trovati = [
             x
             for x in self.registro
-            if cercata in x.ricetta.casefold() and (includi_consumati or not x.consumato)
+            if cercata in chiave(x.ricetta) and (includi_consumati or not x.consumato)
         ]
         return sorted(trovati, key=lambda x: x.data_creazione, reverse=True)
 

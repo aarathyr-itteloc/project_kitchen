@@ -94,13 +94,25 @@ def scegli_portata() -> Portata:
 
 def cerca_ricetta(ricettario: Ricettario) -> None:
     pulisci_schermo()
-    titolo = leggi_testo("Titolo: ")
-    ricetta = ricettario.cerca(titolo)
+    testo = leggi_testo("Titolo o ingrediente: ")
+    ricette = ricettario.cerca_parziale(testo)
     pulisci_schermo()
-    if ricetta is None:
+    if not ricette:
         print("Ricetta non trovata.")
+    elif len(ricette) == 1:
+        print(ricette[0])
     else:
-        print(ricetta)
+        print(f"Trovate {len(ricette)} ricette:")
+        for i, ricetta in enumerate(ricette, start=1):
+            print(f"{i}. {ricetta.titolo} ({ricetta.tipo.value})")
+        scelta = leggi_intero(
+            "Quale ricetta (0 per annullare)? ",
+            minimo=0,
+            massimo=len(ricette),
+        )
+        if scelta != 0:
+            print()
+            print(ricette[scelta - 1])
     pausa()
 
 
@@ -282,6 +294,24 @@ def cerca_lotti(registro_lotti: RegistroLotti) -> None:
     titolo = leggi_testo("Preparazione: ")
     pulisci_schermo()
     mostra_lotti(registro_lotti.lotti_di(titolo), f"Nessun lotto per '{titolo}'.")
+
+
+def avviso_scadenze(registro_lotti: RegistroLotti, oggi: date | None = None) -> bool:
+    scaduti = registro_lotti.scaduti(oggi)
+    in_scadenza = registro_lotti.in_scadenza(1, oggi)
+    if not scaduti and not in_scadenza:
+        return False
+    print("=== Avvisi scadenze ===")
+    if scaduti:
+        print(f"Lotti scaduti ({len(scaduti)}):")
+        for lotto in scaduti:
+            print(f"  - {descrivi_lotto(lotto, oggi)}")
+    if in_scadenza:
+        print(f"Lotti in scadenza oggi o domani ({len(in_scadenza)}):")
+        for lotto in in_scadenza:
+            print(f"  - {descrivi_lotto(lotto, oggi)}")
+    pausa()
+    return True
 
 
 def visualizza_lotti_scaduti(registro_lotti: RegistroLotti) -> None:

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from ricetta import *
-from testo import slug
+from testo import chiave, slug
 
 CARTELLA_RICETTE = "ricette"
 
@@ -12,13 +12,30 @@ class Ricettario:
         self.ricette:dict[Portata, dict[str,Ricetta]] = {p: {} for p in Portata}  #inizializza dict per Portate
 
     def aggiungi(self, ricetta: Ricetta) -> None:
-        self.ricette[ricetta.tipo][ricetta.titolo]=ricetta  #duplicati?
+        portata = self.ricette[ricetta.tipo]
+        if ricetta.titolo in portata:
+            raise ValueError(f"ricetta già presente: {ricetta.titolo}")
+        portata[ricetta.titolo] = ricetta
 
     def cerca(self, titolo: str) -> Ricetta | None:
         for portata in self.ricette.values():
             if titolo in portata:
                 return portata[titolo]
         return None
+
+    def cerca_parziale(self, testo: str) -> list[Ricetta]:
+        """Ricette il cui titolo o uno degli ingredienti contiene il testo."""
+        cercata = chiave(testo)
+        if not cercata:
+            return []
+        trovate = [
+            ricetta
+            for portata in self.ricette.values()
+            for ricetta in portata.values()
+            if cercata in chiave(ricetta.titolo)
+            or any(cercata in chiave(nome) for nome in ricetta.ingredienti)
+        ]
+        return sorted(trovate, key=lambda r: r.titolo.casefold())
 
     def per_portata(self, tipo: Portata) -> list[Ricetta]:
         return sorted(self.ricette[tipo].values(), key=lambda r: r.titolo.casefold())
@@ -40,7 +57,7 @@ def carica_ricettario(cartella: str | Path = CARTELLA_RICETTE) -> Ricettario:
     return ricettario
 
 def nome_file(ricetta: Ricetta) -> str:
-    return f"{ricetta.tipo.value}-{slug(ricetta.titolo, "ricetta")}.json"
+    return f"{ricetta.tipo.value}-{slug(ricetta.titolo, 'ricetta')}.json"
 
 
 def salva_ricetta(
