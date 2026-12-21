@@ -159,6 +159,17 @@ class TestServerWeb(WebTestCase):
         self.assertEqual(stato, 404)
         self.assertIn("Pagina non trovata", testo)
 
+    def test_foglio_di_stile_esterno(self):
+        stato, _, testo = self.get("/")
+        self.assertEqual(stato, 200)
+        self.assertIn('<link rel="stylesheet" href="/stile.css">', testo)
+        self.assertNotIn("<style>", testo)
+
+        stato, intestazioni, css = self.get("/stile.css")
+        self.assertEqual(stato, 200)
+        self.assertEqual(intestazioni["Content-Type"], "text/css; charset=utf-8")
+        self.assertIn(":root", css)
+
     def test_flusso_ricetta_materia_lotto_e_consumo(self):
         stato, intestazioni, _ = self.post(
             "/ricette/nuova",

@@ -74,6 +74,7 @@ Ad ogni avvio il programma carica i dati dalle cartelle `ricette/`, `tracciabili
 | `main.py` | Punto di ingresso: carica i dati e avvia il menu |
 | `ui.py` | Menu e interazione con l'utente (solo `input` e `print`) |
 | `web.py` | Interfaccia web con `http.server`, pagine HTML e form |
+| `stile.css` | Foglio di stile dell'interfaccia web |
 | `ricetta.py` | `Portata`, `Ingrediente`, `Ricetta` |
 | `ricettario.py` | `Ricettario` (ricette per portata e titolo), caricamento e salvataggio |
 | `tracciabilita.py` | `Lotto`, `RegistroLotti`, caricamento e salvataggio |

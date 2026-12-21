@@ -33,259 +33,7 @@ from tracciabilita import (
     carica_lotti,
 )
 
-
-CSS = """
-:root {
-  --bg: #f7f4ef;
-  --card: #ffffff;
-  --ink: #23201c;
-  --muted: #6b645b;
-  --accent: #9a4b1f;
-  --accent-dark: #7a3a16;
-  --border: #e2dcd3;
-  --verde: #1f6b2a;
-  --verde-bg: #e6f4e8;
-  --arancio: #8a5200;
-  --arancio-bg: #fdf0d8;
-  --rosso: #9b2626;
-  --rosso-bg: #fbe7e7;
-  --grigio: #55504a;
-  --grigio-bg: #ece8e2;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--ink);
-  line-height: 1.5;
-}
-header {
-  background: #2f2a24;
-  color: #fff;
-  padding: 0.75rem 1rem;
-}
-header .contenitore, main, footer .contenitore {
-  max-width: 1000px;
-  margin: 0 auto;
-}
-header .contenitore {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-.brand {
-  font-weight: 700;
-  color: #fff;
-  text-decoration: none;
-  font-size: 1.15rem;
-}
-nav {
-  display: flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-nav a {
-  color: #f0e9df;
-  text-decoration: none;
-  padding: 0.35rem 0.7rem;
-  border-radius: 6px;
-}
-nav a:hover, nav a.attivo {
-  background: #4a4137;
-  color: #fff;
-}
-main {
-  padding: 1.5rem 1rem 3rem;
-}
-h1, h2, h3 { line-height: 1.25; }
-h1 { margin: 0 0 0.5rem; font-size: 1.7rem; }
-h2 { font-size: 1.25rem; margin-top: 1.7rem; }
-a { color: var(--accent); }
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.2rem;
-  margin-bottom: 1.2rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.2rem;
-}
-.stat {
-  display: block;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1rem;
-  text-decoration: none;
-  color: var(--ink);
-}
-.stat:hover { border-color: var(--accent); }
-.stat .numero { display: block; font-size: 1.8rem; font-weight: 700; }
-.stat .etichetta { color: var(--muted); font-size: 0.9rem; }
-.titolo-pagina {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-.titolo-pagina h1 { margin: 0; }
-.azioni {
-  display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0.8rem 0;
-}
-a.bottone, button {
-  display: inline-block;
-  font: inherit;
-  font-weight: 600;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--accent);
-  border-radius: 7px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  cursor: pointer;
-}
-a.bottone:hover, button:hover { background: var(--accent-dark); }
-a.bottone.secondario, button.secondario {
-  background: #fff;
-  color: var(--accent);
-}
-a.bottone.secondario:hover, button.secondario:hover { background: #f6eee7; }
-.tabella-scorrevole { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td {
-  text-align: left;
-  padding: 0.6rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-th {
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-tr:last-child td { border-bottom: none; }
-.badge {
-  display: inline-block;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.badge.verde { color: var(--verde); background: var(--verde-bg); }
-.badge.arancio { color: var(--arancio); background: var(--arancio-bg); }
-.badge.rosso { color: var(--rosso); background: var(--rosso-bg); }
-.badge.grigio { color: var(--grigio); background: var(--grigio-bg); }
-.avviso {
-  padding: 0.8rem 1rem;
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  border: 1px solid;
-}
-.avviso ul { margin: 0.4rem 0 0; }
-.successo { background: #edf7ed; border-color: #b8dcb8; color: #1f5d24; }
-.errore { background: #fdeeee; border-color: #f0baba; color: #8a2020; }
-form .campo { margin-bottom: 1rem; }
-.campo label, .campo .etichetta-campo {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
-input, select, textarea {
-  width: 100%;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #cfc7bc;
-  border-radius: 7px;
-  font: inherit;
-  background: #fff;
-  color: var(--ink);
-}
-textarea { min-height: 130px; resize: vertical; }
-input:focus, select:focus, textarea:focus {
-  outline: 2px solid #e0b894;
-  border-color: var(--accent);
-}
-.riga-campi {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-}
-.filtri {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-.filtri a {
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  text-decoration: none;
-  color: var(--ink);
-  background: var(--card);
-  font-size: 0.9rem;
-}
-.filtri a:hover { border-color: var(--accent); }
-.filtri a.attivo {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.ricerca {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  align-items: end;
-  margin-bottom: 1rem;
-}
-.ricerca .campo { flex: 1 1 240px; margin-bottom: 0; }
-.muted { color: var(--muted); }
-.vuoto { color: var(--muted); font-style: italic; }
-.griglia-ricette {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 0.8rem;
-}
-.scheda-ricetta {
-  display: block;
-  padding: 0.85rem 1rem;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  text-decoration: none;
-  color: var(--ink);
-}
-.scheda-ricetta:hover { border-color: var(--accent); }
-.scheda-ricetta strong { display: block; }
-.scheda-ricetta .meta { color: var(--muted); font-size: 0.85rem; }
-.riga-ingrediente td { padding: 0.4rem 0.3rem; }
-.riga-ingrediente input { min-width: 100px; }
-.inline { display: inline; }
-footer {
-  padding: 1rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-}
-@media (max-width: 600px) {
-  .titolo-pagina { align-items: flex-start; }
-  th, td { padding: 0.5rem 0.35rem; }
-}
-"""
+FILE_CSS = Path(__file__).resolve().parent / "stile.css"
 
 
 def esc(valore: object) -> str:
@@ -448,7 +196,7 @@ def pagina(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(titolo)} — Ricettario e tracciabilità</title>
-<style>{CSS}</style>
+<link rel="stylesheet" href="/stile.css">
 </head>
 <body>
 <header>
@@ -1304,14 +1052,41 @@ class Gestore(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         super().log_message(format, *args)
 
-    def invia_html(self, contenuto: str, stato: int = 200) -> None:
-        corpo = contenuto.encode("utf-8")
+    def invia_contenuto(
+        self,
+        contenuto: bytes,
+        tipo: str,
+        stato: int = 200,
+        intestazioni: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(stato)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(contenuto)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        for nome, valore in (intestazioni or {}).items():
+            self.send_header(nome, valore)
         self.end_headers()
-        self.wfile.write(corpo)
+        self.wfile.write(contenuto)
+
+    def invia_html(self, contenuto: str, stato: int = 200) -> None:
+        self.invia_contenuto(
+            contenuto.encode("utf-8"), "text/html; charset=utf-8", stato
+        )
+
+    def invia_css(self) -> None:
+        try:
+            contenuto = FILE_CSS.read_bytes()
+        except OSError:
+            traceback.print_exc()
+            self.invia_html(
+                pagina_errore(500, "Si è verificato un errore interno."), stato=500
+            )
+            return
+        self.invia_contenuto(
+            contenuto,
+            "text/css; charset=utf-8",
+            intestazioni={"Cache-Control": "no-cache"},
+        )
 
     def reindirizza(self, destinazione: str) -> None:
         self.send_response(303)
@@ -1341,7 +1116,9 @@ class Gestore(BaseHTTPRequestHandler):
     def gestisci_get(
         self, percorso: str, q: dict[str, str], msg: str, errore: str
     ) -> None:
-        if percorso == "/":
+        if percorso == "/stile.css":
+            self.invia_css()
+        elif percorso == "/":
             self.invia_html(pagina_dashboard(self.dati, msg, errore))
         elif percorso == "/ricette":
             self.invia_html(
